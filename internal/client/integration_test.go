@@ -61,4 +61,11 @@ func TestIntegrationRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("timezone: %+v", *tz)
+	name, err := c.GetSystemName(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != d.Name {
+		t.Errorf("AP name = %q, want %q", name, d.Name)
+	}
 }
