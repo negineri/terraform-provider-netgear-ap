@@ -154,6 +154,7 @@ func (p *netgearProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewSSIDResource,
 		NewRadioResource,
 		NewSyslogResource,
+		NewTimezoneResource,
 	}
 }
 

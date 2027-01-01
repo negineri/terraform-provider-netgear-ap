@@ -322,8 +322,15 @@ func (c *Client) apply(ctx context.Context) error {
 	if m == nil {
 		return fmt.Errorf("applying changes: unexpected response from the device: no service restart found: %s", truncate(body, 300))
 	}
-	if _, err := c.do(ctx, http.MethodGet, "servicectl/restart/"+m[1], nil); err != nil {
-		return fmt.Errorf("restarting %s: %w", m[1], err)
+	return c.restartServices(ctx, m[1])
+}
+
+// restartServices restarts the services that use the given comma separated
+// UCI configs, so that committed changes take effect, and waits for the
+// device to finish reloading. Must be called with c.mu held.
+func (c *Client) restartServices(ctx context.Context, configs string) error {
+	if _, err := c.do(ctx, http.MethodGet, "servicectl/restart/"+configs, nil); err != nil {
+		return fmt.Errorf("restarting %s: %w", configs, err)
 	}
 	if err := c.waitServiceRestart(ctx); err != nil {
 		return err
@@ -331,7 +338,7 @@ func (c *Client) apply(ctx context.Context) error {
 	return c.waitReload(ctx)
 }
 
-// waitServiceRestart waits until the services restarted by apply are up.
+// waitServiceRestart waits until the services being restarted are up.
 func (c *Client) waitServiceRestart(ctx context.Context) error {
 	deadline := time.Now().Add(c.applyTimeout)
 	for {
