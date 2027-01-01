@@ -56,4 +56,9 @@ func TestIntegrationRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("syslog: %+v", *l)
+	tz, err := c.GetTimezone(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("timezone: %+v", *tz)
 }

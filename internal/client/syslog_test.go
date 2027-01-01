@@ -58,6 +58,12 @@ func TestFormChecksum(t *testing.T) {
 	if got := formChecksum("a=1&cbi.apply=Apply&b=x-%2Dy"); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
+	// A space is "+" in the form, but "%20" in the checksum.
+	// printf 'zoneNameJapan%%2C%%20Korea19930408\n' | md5
+	const wantSpace = "6d9c9320c365320ff3a607a88c28cd30"
+	if got := formChecksum("zoneName=Japan%2C+Korea"); got != wantSpace {
+		t.Errorf("got %s, want %s", got, wantSpace)
+	}
 }
 
 func TestSyslogValidate(t *testing.T) {

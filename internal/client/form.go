@@ -196,8 +196,10 @@ func (f *Form) Del(name string) {
 var reChecksumStrip = regexp.MustCompile(`cbi\.apply=Apply|submitType=Save|[&=-]`)
 
 // formChecksum reproduces isprotecting() of the web UI, which hashes the
-// encoded form to detect modified requests.
+// encoded form to detect modified requests. jQuery encodes a space as "%20"
+// there, unlike the submitted form.
 func formChecksum(encoded string) string {
+	encoded = strings.ReplaceAll(encoded, "+", "%20")
 	sum := md5.Sum([]byte(reChecksumStrip.ReplaceAllString(encoded+"19930408\n", ""))) //nolint:gosec // dictated by the device.
 	return hex.EncodeToString(sum[:])
 }
