@@ -211,8 +211,10 @@ func (c *Client) do(ctx context.Context, method, path string, form *Form) (strin
 func (c *Client) doOnce(ctx context.Context, method, path string, form *Form) (string, error) {
 	u := c.endpoint + "/cgi-bin/luci/;stok=" + c.stok + "/" + strings.TrimLeft(path, "/")
 	var body io.Reader
+	var encoded string
 	if form != nil {
-		body = strings.NewReader(form.Encode())
+		encoded = form.Encode()
+		body = strings.NewReader(encoded)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
@@ -220,6 +222,9 @@ func (c *Client) doOnce(ctx context.Context, method, path string, form *Form) (s
 	}
 	c.setHeaders(req)
 	if form != nil {
+		if form.Checksum {
+			req.Header.Set("Cookie", req.Header.Get("Cookie")+"; serialize="+formChecksum(encoded))
+		}
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	resp, err := c.http.Do(req)

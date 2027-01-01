@@ -13,6 +13,7 @@ WAX210 には REST API がないため、この Provider は Web UI (LuCI) が�
 | --- | --- | --- |
 | Resource | `netgear_ssid` | SSID スロット 1-4 (2.4GHz/5GHz 共通) の SSID 名、バンド別有効化、セキュリティ (None / OWE / WPA2・WPA3 Personal / WPA2・WPA3 Enterprise)、パスフレーズ、ステルス、クライアント分離、VLAN、Fast Roaming、バンドステアリング、RADIUS 認証・アカウンティング、MAC フィルタ |
 | Resource | `netgear_radio` | 2.4GHz / 5GHz 無線の Wireless Mode、チャンネル、チャンネル幅、送信出力、RTS しきい値、クライアント数制限、Green Mode、Aggregation (2.4GHz のみ) |
+| Resource | `netgear_syslog` | システムログの有効化、ログレベル、リモート syslog サーバー (IPv4 アドレス、ポート、トラフィックログ) |
 | Data Source | `netgear_device` | モデル名、AP 名、シリアル番号、ファームウェアバージョン、MAC アドレス、国、管理 IP など |
 
 詳細は [docs/](docs/) を参照してください。
@@ -65,6 +66,7 @@ Provider の設定値は環境変数でも指定できます。
 - **ログイン失敗によるロック**: パスワードを誤ると、デバイスのブルートフォース対策でしばらくログインできなくなります。
 - **SSID スロットは常に存在します**: `netgear_ssid` の作成はスロットの設定の上書き、削除は両バンドでの無効化です (その他の設定は残ります)。
 - **`netgear_radio` は指定した属性だけを管理します**: 未指定の属性はデバイスの現在値を保持します。削除してもデバイスの設定は変更されません。
+- **`netgear_syslog` も指定した属性だけを管理します**: 削除してもデバイスの設定は変更されません。`level` は `enabled = true`、`remote_server` / `remote_port` / `remote_traffic_log` は `remote_enabled = true` のときだけ変更できます (無効の間はデバイスが値を保存しないため、エラーになります)。設定を変更するとデバイスのサービスが再起動し、本体に保存されたログは消去されます。
 - パスフレーズや RADIUS シークレットは Web UI 内蔵の固定キーで AES 暗号化されてやり取りされます (Web UI と同じ方式で、実質的な保護にはなりません)。HTTPS で接続してください。state にも平文で保存されるため、state の取り扱いに注意してください。
 - Enterprise 以外のセキュリティモードでは RADIUS 認証サーバーとシークレットを、`accounting_enabled = false` ではアカウンティングサーバーとシークレットをデバイスから消去します。
 - PMF (802.11w) などはセキュリティモードに応じてデバイスが自動設定します。
@@ -80,7 +82,7 @@ make docs      # docs/ の再生成 (tfplugindocs)
 
 ### 受け入れテスト
 
-受け入れテストは実機に対して実行し、**SSID スロット 4 と 2.4GHz 無線の RTS しきい値を変更します**。どちらもテスト終了時に元の値へ戻しますが、テストが途中で中断された場合は戻らないことがあります。テスト専用の AP で実行してください。
+受け入れテストは実機に対して実行し、**SSID スロット 4、2.4GHz 無線の RTS しきい値、syslog 設定を変更します**。いずれもテスト終了時に元の値へ戻しますが、テストが途中で中断された場合は戻らないことがあります。テスト専用の AP で実行してください。
 
 ```sh
 export NETGEAR_AP_ENDPOINT=https://192.168.0.100
@@ -119,4 +121,5 @@ provider_installation {
 | SSID の書き込み | `admin/network/wifi_Encryption_P2P` のフォームを取得し、ブラウザの JavaScript と同じ加工をして `admin/network/wireless_device` に POST |
 | 無線の読み書き | `admin/network/wifi_device?device=wifi0` / `wifi1` と `admin/network/wireless_device` のフォーム |
 | 有効な SSID 数 | SSID・無線の書き込み時に `cbid.wireless.wifiN.ath_count` (バンドごとの有効な SSID 数) を送信 (Web UI の Save と同じ) |
+| syslog の読み書き | `admin/status/syslog`。現在値はページ内の JavaScript から取得。書き込みは staged にならず即時に適用される。フォーム内容の MD5 (`isprotecting()` と同じ計算) を `serialize` Cookie で送らないと、エラーなしで無視される |
 | 適用 | `admin/uci/saveapply` で UCI をコミットし、その応答ページの JavaScript と同じく `servicectl/restart/<configs>` でサービスを再起動、`servicectl/status` が `finish` になるまで待機。その後 `admin/system/ajax_get_reload_state` と `admin/uci/changes` で完了を確認 |

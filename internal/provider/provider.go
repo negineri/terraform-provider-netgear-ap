@@ -153,6 +153,7 @@ func (p *netgearProvider) Resources(_ context.Context) []func() resource.Resourc
 	return []func() resource.Resource{
 		NewSSIDResource,
 		NewRadioResource,
+		NewSyslogResource,
 	}
 }
 
