@@ -15,6 +15,7 @@ WAX210 には REST API がないため、この Provider は Web UI (LuCI) が�
 | Resource | `netgear_radio` | 2.4GHz / 5GHz 無線の Wireless Mode、チャンネル、チャンネル幅、送信出力、RTS しきい値、クライアント数制限、Green Mode、Aggregation (2.4GHz のみ) |
 | Resource | `netgear_syslog` | システムログの有効化、ログレベル、リモート syslog サーバー (IPv4 アドレス、ポート、トラフィックログ) |
 | Resource | `netgear_timezone` | タイムゾーンと夏時間 (開始・終了ルール) |
+| Resource | `netgear_system` | AP 名 |
 | Data Source | `netgear_device` | モデル名、AP 名、シリアル番号、ファームウェアバージョン、MAC アドレス、国、管理 IP など |
 
 詳細は [docs/](docs/) を参照してください。
@@ -69,6 +70,7 @@ Provider の設定値は環境変数でも指定できます。
 - **`netgear_radio` は指定した属性だけを管理します**: 未指定の属性はデバイスの現在値を保持します。削除してもデバイスの設定は変更されません。
 - **`netgear_syslog` も指定した属性だけを管理します**: 削除してもデバイスの設定は変更されません。`level` は `enabled = true`、`remote_server` / `remote_port` / `remote_traffic_log` は `remote_enabled = true` のときだけ変更できます (無効の間はデバイスが値を保存しないため、エラーになります)。設定を変更するとデバイスのサービスが再起動し、本体に保存されたログは消去されます。
 - **`netgear_timezone` も指定した属性だけを管理します**: 削除してもデバイスの設定は変更されません。`daylight_saving_start` / `daylight_saving_end` は `daylight_saving_enabled = true` のときだけ変更できます。NTP と手動時刻の設定は管理対象外で、変更時も現在値を保持します。設定を変更するとデバイスのサービスが再起動します。
+- **`netgear_system` の `name` は Web UI の AP Name です**: syslog などに出る OS のホスト名 (`WAX210`) とは別の設定です。削除してもデバイスの設定は変更されません。変更すると無線サービスが再起動し、Wi-Fi が一時的に切断されることがあります。
 - パスフレーズや RADIUS シークレットは Web UI 内蔵の固定キーで AES 暗号化されてやり取りされます (Web UI と同じ方式で、実質的な保護にはなりません)。HTTPS で接続してください。state にも平文で保存されるため、state の取り扱いに注意してください。
 - Enterprise 以外のセキュリティモードでは RADIUS 認証サーバーとシークレットを、`accounting_enabled = false` ではアカウンティングサーバーとシークレットをデバイスから消去します。
 - PMF (802.11w) などはセキュリティモードに応じてデバイスが自動設定します。
@@ -84,7 +86,7 @@ make docs      # docs/ の再生成 (tfplugindocs)
 
 ### 受け入れテスト
 
-受け入れテストは実機に対して実行し、**SSID スロット 4、2.4GHz 無線の RTS しきい値、syslog 設定、タイムゾーンを変更します**。いずれもテスト終了時に元の値へ戻しますが、テストが途中で中断された場合は戻らないことがあります。テスト専用の AP で実行してください。
+受け入れテストは実機に対して実行し、**SSID スロット 4、2.4GHz 無線の RTS しきい値、syslog 設定、タイムゾーン、AP 名を変更します**。いずれもテスト終了時に元の値へ戻しますが、テストが途中で中断された場合は戻らないことがあります。テスト専用の AP で実行してください。
 
 ```sh
 export NETGEAR_AP_ENDPOINT=https://192.168.0.100
@@ -122,6 +124,7 @@ provider_installation {
 | SSID の読み取り | `admin/network/iface_status2/99,app,guest,lan,mgmt` (各 wifi-iface の UCI 値を JSON で取得) |
 | SSID の書き込み | `admin/network/wifi_Encryption_P2P` のフォームを取得し、ブラウザの JavaScript と同じ加工をして `admin/network/wireless_device` に POST |
 | 無線の読み書き | `admin/network/wifi_device?device=wifi0` / `wifi1` と `admin/network/wireless_device` のフォーム |
+| AP 名の読み書き | `admin/network/wireless_device` のフォームの `cbid.system.system.SystemName` |
 | 有効な SSID 数 | SSID・無線の書き込み時に `cbid.wireless.wifiN.ath_count` (バンドごとの有効な SSID 数) を送信 (Web UI の Save と同じ) |
 | syslog の読み書き | `admin/status/syslog`。現在値はページ内の JavaScript から取得。書き込みは staged にならず即時に適用される。フォーム内容の MD5 (`isprotecting()` と同じ計算) を `serialize` Cookie で送らないと、エラーなしで無視される (空白は `%20` として計算) |
 | タイムゾーンの読み書き | `admin/system/system`。現在値はページ内の JSON から取得。書き込みには syslog と同じ `serialize` Cookie が必要。即時にコミットされるが、`servicectl/restart/system` でサービスを再起動するまで時計とログには反映されない |

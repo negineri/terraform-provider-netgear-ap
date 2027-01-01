@@ -8,6 +8,9 @@ import (
 	"strconv"
 )
 
+// wirelessPath is the "Wireless" settings page.
+const wirelessPath = "admin/network/wireless_device"
+
 // Radio bands.
 const (
 	Band2G = "2.4GHz"
@@ -164,6 +167,39 @@ func buildWirelessForm(page string, radios map[string]*Form) (*Form, error) {
 	return f, nil
 }
 
+// wirelessForm fetches the "Wireless" settings form with the current settings
+// of the device. edit, if not nil, can change the radio sub forms before they
+// are merged into it. Must be called with c.mu held.
+func (c *Client) wirelessForm(ctx context.Context, edit func(radios map[string]*Form) error) (*Form, error) {
+	page, err := c.do(ctx, http.MethodGet, wirelessPath, nil)
+	if err != nil {
+		return nil, err
+	}
+	radios := map[string]*Form{}
+	for _, d := range []string{"wifi0", "wifi1"} {
+		rf, _, err := c.radioFragment(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		radios[d] = rf
+	}
+	if edit != nil {
+		if err := edit(radios); err != nil {
+			return nil, err
+		}
+	}
+	f, err := buildWirelessForm(page, radios)
+	if err != nil {
+		return nil, err
+	}
+	ifaces, err := c.wirelessInterfaces(ctx)
+	if err != nil {
+		return nil, err
+	}
+	setSSIDCounts(f, ifaces, nil)
+	return f, nil
+}
+
 // UpdateRadio writes the configuration of a radio and applies it.
 func (c *Client) UpdateRadio(ctx context.Context, r *Radio) error {
 	dev, err := RadioDevice(r.Band)
@@ -171,49 +207,10 @@ func (c *Client) UpdateRadio(ctx context.Context, r *Radio) error {
 		return err
 	}
 	return c.stageAndApply(ctx, func() error {
-		page, err := c.do(ctx, http.MethodGet, "admin/network/wireless_device", nil)
-		if err != nil {
-			return err
-		}
-		radios := map[string]*Form{}
-		for _, d := range []string{"wifi0", "wifi1"} {
-			rf, _, err := c.radioFragment(ctx, d)
-			if err != nil {
-				return err
-			}
-			radios[d] = rf
-		}
-
-		rf := radios[dev]
 		p := "cbid.wireless." + dev + "."
-		if r.WirelessMode != "" {
-			rf.Set(p+"hwmode", r.WirelessMode)
-		}
-		if r.ChannelWidth != "" {
-			rf.Set(p+"htmode", r.ChannelWidth)
-		}
-		if r.TxPower != "" {
-			v, ok := txPowerToUCI[r.TxPower]
-			if !ok {
-				return fmt.Errorf("invalid tx power %q", r.TxPower)
-			}
-			rf.Set(p+"txpower", v)
-		}
-		rf.Set(p+"rts", strconv.FormatInt(r.RTSThreshold, 10))
-		rf.Set(p+"clientlimits_enable", b01(r.ClientLimitEnabled))
-		rf.Set(p+"clientlimits_number", strconv.FormatInt(r.ClientLimit, 10))
-		// Green mode is a checkbox with a "cbi.cbe" companion.
-		rf.Del(p + "obeyregpower")
-		if r.GreenMode {
-			rf.Set(p+"obeyregpower", "1")
-		}
-		if r.HasAggregation {
-			rf.Set(p+"aggregation_enable", b01(r.AggregationEnabled))
-			rf.Set(p+"aggregation_frame", strconv.FormatInt(r.AggregationFrames, 10))
-			rf.Set(p+"aggregation_byte", strconv.FormatInt(r.AggregationBytes, 10))
-		}
-
-		f, err := buildWirelessForm(page, radios)
+		f, err := c.wirelessForm(ctx, func(radios map[string]*Form) error {
+			return r.edit(radios[dev], p)
+		})
 		if err != nil {
 			return err
 		}
@@ -221,11 +218,37 @@ func (c *Client) UpdateRadio(ctx context.Context, r *Radio) error {
 			f.Set(p+"channel", r.Channel)
 			f.SetIfPresent("wireless."+dev+".channel", r.Channel)
 		}
-		ifaces, err := c.wirelessInterfaces(ctx)
-		if err != nil {
-			return err
-		}
-		setSSIDCounts(f, ifaces, nil)
-		return c.submit(ctx, "admin/network/wireless_device", f)
+		return c.submit(ctx, wirelessPath, f)
 	})
+}
+
+// edit writes the settings, except the channel, to the sub form of the radio.
+func (r *Radio) edit(rf *Form, p string) error {
+	if r.WirelessMode != "" {
+		rf.Set(p+"hwmode", r.WirelessMode)
+	}
+	if r.ChannelWidth != "" {
+		rf.Set(p+"htmode", r.ChannelWidth)
+	}
+	if r.TxPower != "" {
+		v, ok := txPowerToUCI[r.TxPower]
+		if !ok {
+			return fmt.Errorf("invalid tx power %q", r.TxPower)
+		}
+		rf.Set(p+"txpower", v)
+	}
+	rf.Set(p+"rts", strconv.FormatInt(r.RTSThreshold, 10))
+	rf.Set(p+"clientlimits_enable", b01(r.ClientLimitEnabled))
+	rf.Set(p+"clientlimits_number", strconv.FormatInt(r.ClientLimit, 10))
+	// Green mode is a checkbox with a "cbi.cbe" companion.
+	rf.Del(p + "obeyregpower")
+	if r.GreenMode {
+		rf.Set(p+"obeyregpower", "1")
+	}
+	if r.HasAggregation {
+		rf.Set(p+"aggregation_enable", b01(r.AggregationEnabled))
+		rf.Set(p+"aggregation_frame", strconv.FormatInt(r.AggregationFrames, 10))
+		rf.Set(p+"aggregation_byte", strconv.FormatInt(r.AggregationBytes, 10))
+	}
+	return nil
 }

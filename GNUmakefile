@@ -11,8 +11,8 @@ test:
 	go test ./...
 
 # Acceptance tests run against a real access point and change its settings
-# (SSID slot 4, the RTS threshold of the 2.4 GHz radio, the syslog settings and
-# the time zone).
+# (SSID slot 4, the RTS threshold of the 2.4 GHz radio, the syslog settings,
+# the time zone and the AP name).
 # Requires NETGEAR_AP_ENDPOINT and NETGEAR_AP_PASSWORD.
 testacc:
 	TF_ACC=1 go test ./... -v -timeout 60m
