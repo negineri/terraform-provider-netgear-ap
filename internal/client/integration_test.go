@@ -51,4 +51,9 @@ func TestIntegrationRead(t *testing.T) {
 		}
 		t.Logf("radio %s: %+v", b, *r)
 	}
+	l, err := c.GetSyslog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("syslog: %+v", *l)
 }

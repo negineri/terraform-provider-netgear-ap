@@ -1,7 +1,10 @@
 package client
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -16,6 +19,9 @@ type Field struct {
 // Form is an ordered list of form fields, as a browser would submit them.
 type Form struct {
 	Fields []Field
+	// Checksum sends the checksum of the form in the "serialize" cookie.
+	// Some pages ignore the form without it.
+	Checksum bool
 }
 
 // ParseForm serializes the form with the given name attribute found in doc,
@@ -185,6 +191,15 @@ func (f *Form) Del(name string) {
 		}
 	}
 	f.Fields = out
+}
+
+var reChecksumStrip = regexp.MustCompile(`cbi\.apply=Apply|submitType=Save|[&=-]`)
+
+// formChecksum reproduces isprotecting() of the web UI, which hashes the
+// encoded form to detect modified requests.
+func formChecksum(encoded string) string {
+	sum := md5.Sum([]byte(reChecksumStrip.ReplaceAllString(encoded+"19930408\n", ""))) //nolint:gosec // dictated by the device.
+	return hex.EncodeToString(sum[:])
 }
 
 // Encode encodes the form as application/x-www-form-urlencoded, keeping the
